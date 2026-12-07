@@ -1,0 +1,727 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<title>Vyra Studio — AI Video Generation</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%23146d38'/%3E%3Cpath d='M9 6.5 17 12l-8 5.5z' fill='white'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<!-- ===================== SVG ICON SPRITE (Lucide-style, outline) ===================== -->
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none">
+  <defs>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 20Z"/><path d="M9 21v-8h6v8"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></symbol>
+    <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2.5"/><circle cx="9" cy="9" r="1.6"/><path d="m21 15-4.5-4.5L6 21"/></symbol>
+    <symbol id="i-film" viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="16" rx="2.5"/><path d="M7 4v16M17 4v16M2.5 9h4.5M2.5 15h4.5M17 9h4.5M17 15h4.5"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3Z"/></symbol>
+    <symbol id="i-upscale" viewBox="0 0 24 24"><path d="M15 3h6v6M9 21H3v-6M21 3l-8 8M3 21l8-8"/></symbol>
+    <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></symbol>
+    <symbol id="i-clapper" viewBox="0 0 24 24"><path d="M20.2 6 3 11l-.8-2.4a2 2 0 0 1 1.3-2.5l13.4-4A2 2 0 0 1 19.9 3.5l.3 2.5Z"/><path d="m6.8 7.6 3 4.2M11.5 6.2l3 4.2M16.1 4.8l3 4.2"/><rect x="3" y="11" width="18" height="10" rx="2"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+    <symbol id="i-wrench" viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
+    <symbol id="i-chat" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.5 14A8.8 8.8 0 0 1 10 3.5 9 9 0 1 0 20.5 14Z"/></symbol>
+    <symbol id="i-send" viewBox="0 0 24 24"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="m7 4 13 8-13 8V4z"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6" y="4" width="4" height="16" rx="1.2" fill="currentColor" stroke="none"/><rect x="14" y="4" width="4" height="16" rx="1.2" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-skipb" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M19 20 9 12l10-8v16z"/><path d="M5 5v14"/></symbol>
+    <symbol id="i-skipf" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M5 4l10 8-10 8V4z"/><path d="M19 5v14"/></symbol>
+    <symbol id="i-max" viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M8 21H5a2 2 0 0 1-2-2v-3M16 21h3a2 2 0 0 0 2-2v-3"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M23 4v6h-6"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 2 10 6-10 6L2 8l10-6z"/><path d="m2 12 10 6 10-6"/><path d="m2 16 10 6 10-6"/></symbol>
+    <symbol id="i-camera" viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h3l2-3h8l2 3h3a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></symbol>
+    <symbol id="i-flip" viewBox="0 0 24 24"><path d="M12 3v18" stroke-dasharray="3 3"/><path d="M8 12H2.5M5 9l-3 3 3 3"/><path d="M16 12h5.5M19 9l3 3-3 3"/></symbol>
+    <symbol id="i-zin" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3M8.5 11h5M11 8.5v5"/></symbol>
+    <symbol id="i-zout" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3M8.5 11h5"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 24 24"><path d="M3 2v6h6"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></symbol>
+    <symbol id="i-redo" viewBox="0 0 24 24"><path d="M21 2v6h-6"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></symbol>
+    <symbol id="i-sparkle" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 2.5l2.3 6.2 6.2 2.3-6.2 2.3L12 19.5l-2.3-6.2-6.2-2.3 6.2-2.3L12 2.5z"/><path fill="currentColor" stroke="none" d="M19 15.5l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9.9-2.1z"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-cube" viewBox="0 0 24 24"><path d="M12 2 3 7v10l9 5 9-5V7l-9-5z"/><path d="M3 7l9 5 9-5M12 12v10"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 5 5 9-9"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></symbol>
+    <symbol id="i-crop" viewBox="0 0 24 24"><path d="M6.13 1 6 16a2 2 0 0 0 2 2h15"/><path d="M1 6.13 16 6a2 2 0 0 1 2 2v15"/></symbol>
+    <symbol id="i-monitor" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></symbol>
+    <symbol id="i-move" viewBox="0 0 24 24"><path d="M5 9l-3 3 3 3M9 5l3-3 3 3M15 19l-3 3-3-3M19 9l3 3-3 3M2 12h20M12 2v20"/></symbol>
+  </defs>
+</svg>
+
+<div class="app" id="app">
+
+  <!-- ===================== 1. RAIL (icônes) ===================== -->
+  <nav class="rail" aria-label="Primary">
+    <a class="rail-logo" href="#" title="Vyra Studio"><svg class="ic"><use href="#i-play"/></svg></a>
+    <button class="rail-btn" title="Projects" aria-label="Projects" data-view="projects"><svg class="ic"><use href="#i-home"/></svg></button>
+    <button class="rail-btn" title="Assets" aria-label="Assets" data-view="directory"><svg class="ic"><use href="#i-folder"/></svg></button>
+    <button class="rail-btn" title="Search" aria-label="Search" data-view="search"><svg class="ic"><use href="#i-search"/></svg></button>
+    <button class="rail-btn" title="Image" aria-label="Image" data-view="image"><svg class="ic"><use href="#i-image"/></svg></button>
+    <button class="rail-btn active" title="Video" aria-label="Video" data-view="studio"><svg class="ic"><use href="#i-film"/></svg></button>
+    <button class="rail-btn" title="Edit" aria-label="Edit" data-view="edit"><svg class="ic"><use href="#i-edit"/></svg></button>
+    <button class="rail-btn" title="Upscale" aria-label="Upscale" data-view="upscale"><svg class="ic"><use href="#i-upscale"/></svg></button>
+    <button class="rail-btn" title="Audio" aria-label="Audio" data-view="audio"><svg class="ic"><use href="#i-music"/></svg></button>
+    <button class="rail-btn" title="Film Studio" aria-label="Film Studio" data-view="film"><svg class="ic"><use href="#i-clapper"/></svg></button>
+    <button class="rail-btn" title="Community" aria-label="Community" data-view="community"><svg class="ic"><use href="#i-users"/></svg></button>
+    <button class="rail-btn" title="Tools" aria-label="Tools" data-view="tools"><svg class="ic"><use href="#i-wrench"/></svg></button>
+    <button class="rail-btn" title="Apps" aria-label="Apps" data-view="apps"><svg class="ic"><use href="#i-grid"/></svg></button>
+    <button class="rail-btn" title="Chat" aria-label="Chat" data-view="chat"><svg class="ic"><use href="#i-chat"/></svg></button>
+    <div class="rail-spacer"></div>
+    <button class="rail-btn" title="More" aria-label="More" data-view="more"><svg class="ic"><use href="#i-more"/></svg></button>
+  </nav>
+
+  <!-- ===================== 2. PROJECTS ===================== -->
+  <aside class="projects">
+    <header class="projects-head">
+      <h2>Projects</h2>
+      <button class="icon-btn sm" id="btn-add-project" title="New project"><svg class="ic"><use href="#i-plus"/></svg></button>
+    </header>
+    <div class="projects-search">
+      <svg class="ic"><use href="#i-search"/></svg>
+      <input id="project-search" type="text" placeholder="Search projects" autocomplete="off">
+    </div>
+    <ul class="project-list" id="project-list">
+      <li class="project active" data-name="Neon Night Drive"><span class="project-dot"></span><span class="project-name">Neon Night Drive</span><span class="project-meta">12 shots</span></li>
+      <li class="project" data-name="Desert Dawn"><span class="project-dot" style="--c:#38bdf8"></span><span class="project-name">Desert Dawn</span><span class="project-meta">8 shots</span></li>
+      <li class="project" data-name="Studio Portraits"><span class="project-dot" style="--c:#fbbf24"></span><span class="project-name">Studio Portraits</span><span class="project-meta">5 shots</span></li>
+      <li class="project" data-name="Product Loop 03"><span class="project-dot" style="--c:#34d399"></span><span class="project-name">Product Loop 03</span><span class="project-meta">3 shots</span></li>
+      <li class="project" data-name="City Timelapse"><span class="project-dot" style="--c:#f87171"></span><span class="project-name">City Timelapse</span><span class="project-meta">9 shots</span></li>
+      <li class="project" data-name="Ocean Slow-Mo"><span class="project-dot" style="--c:#7dd3fc"></span><span class="project-name">Ocean Slow-Mo</span><span class="project-meta">6 shots</span></li>
+    </ul>
+    <footer class="projects-foot">
+      <div class="storage-bar"><span style="width:64%"></span></div>
+      <p>6.4 / 10 GB used</p>
+    </footer>
+  </aside>
+
+  <!-- ===================== 3. MAIN ===================== -->
+  <div class="main">
+
+    <!-- Topbar -->
+    <header class="topbar">
+      <div class="dd" data-dd id="dd-scope">
+        <button class="dd-btn scope-btn"><svg class="ic"><use href="#i-eye"/></svg><span class="dd-value">All private creations</span><svg class="ic chev"><use href="#i-chev"/></svg></button>
+        <div class="dd-menu">
+          <button class="dd-item active" data-val="All private creations">All private creations</button>
+          <button class="dd-item" data-val="All shared creations">All shared creations</button>
+          <button class="dd-item" data-val="Favorites">Favorites</button>
+          <button class="dd-item" data-val="Archived">Archived</button>
+        </div>
+      </div>
+      <button type="button" class="icon-btn" id="theme-toggle" aria-label="Light mode" aria-pressed="false" title="Switch to light mode"><svg class="ic" aria-hidden="true"><use href="#i-sun"/></svg></button>
+      <span class="topbar-sep"></span>
+      <span class="topbar-project" id="topbar-project">Neon Night Drive</span>
+      <div class="topbar-search">
+        <svg class="ic"><use href="#i-search"/></svg>
+        <input type="text" placeholder="Search assets, prompts…" id="topbar-search-input" autocomplete="off">
+      </div>
+      <div class="topbar-actions">
+        <button class="btn ghost sm">Contact Sales</button>
+        <button class="btn primary sm" data-view="upgrade"><svg class="ic"><use href="#i-sparkle"/></svg>Upgrade</button>
+        <div class="dd" data-dd id="dd-ws">
+          <button class="dd-btn ws-btn"><span class="ws-avatar"><svg class="ic"><use href="#i-cube"/></svg></span><span class="dd-value">Acme Studio</span><svg class="ic chev"><use href="#i-chev"/></svg></button>
+          <div class="dd-menu">
+            <button class="dd-item active" data-val="Acme Studio">Acme Studio</button>
+            <button class="dd-item" data-val="Personal">Personal</button>
+            <button class="dd-item" data-val="Create workspace">+ Create workspace</button>
+          </div>
+        </div>
+        <div class="dd" data-dd id="dd-notif">
+          <button class="dd-btn icon-btn badge" title="Notifications"><svg class="ic"><use href="#i-bell"/></svg></button>
+          <div class="dd-menu notif-menu">
+            <div class="notif-head">Notifications</div>
+            <div class="notif">
+              <span class="notif-ic ok"><svg class="ic"><use href="#i-check"/></svg></span>
+              <div><p>Render complete</p><p class="muted">Neon Night Drive · 2 min ago</p></div>
+            </div>
+            <div class="notif">
+              <span class="notif-ic"><svg class="ic"><use href="#i-sparkle"/></svg></span>
+              <div><p>New model available: Vyra-2 Turbo</p><p class="muted">Yesterday</p></div>
+            </div>
+          </div>
+        </div>
+        <div class="avatar" title="Jordan D.">JD</div>
+      </div>
+    </header>
+
+    <!-- Content -->
+    <div class="content" id="content">
+
+      <!-- ============ 4. EDITOR (colonne gauche) ============ -->
+      <section class="editor">
+        <div class="tabs" id="editor-tabs">
+          <button class="tab" data-tab="image">Image</button>
+          <button class="tab active" data-tab="create">Create Video</button>
+          <button class="tab" data-tab="edit">Edit Video</button>
+          <button class="tab" data-tab="extend">Extend</button>
+        </div>
+
+        <div class="editor-scroll">
+
+          <!-- Start / End frames -->
+          <div class="frames">
+            <div class="frame">
+              <div class="frame-label">Start Frame</div>
+              <div class="frame-thumb start-thumb">
+                <svg class="ic"><use href="#i-image"/></svg>
+                <span class="file-chip">No frame</span>
+              </div>
+              <input type="file" id="start-frame" accept="image/jpeg,image/png,image/webp" hidden>
+              <button class="btn ghost sm full select-btn" data-frame="startFrameUrl" aria-controls="start-frame">Select</button>
+            </div>
+            <div class="frame">
+              <div class="frame-label">End Frame</div>
+              <div class="frame-thumb empty-thumb">
+                <svg class="ic"><use href="#i-image"/></svg>
+                <span class="no-frame">No frame</span>
+              </div>
+              <input type="file" id="end-frame" accept="image/jpeg,image/png,image/webp" hidden>
+              <button class="btn ghost sm full select-btn" data-frame="endFrameUrl" aria-controls="end-frame">Select</button>
+            </div>
+          </div>
+
+          <!-- Multi-shot -->
+          <div class="panel multishot" id="ms-panel">
+            <div class="panel-row">
+              <label class="panel-label">Multi-shot</label>
+              <button class="switch on" id="ms-toggle" role="switch" aria-checked="true" title="Toggle multi-shot"><span class="knob"></span></button>
+            </div>
+            <div class="shots" id="shots">
+              <div class="shot active" data-shot="1"><div class="shot-thumb t2"></div><span class="chip">1</span><span class="shot-dur">1.3s</span></div>
+              <div class="shot" data-shot="2"><div class="shot-thumb t5"></div><span class="chip">2</span><span class="shot-dur">1.3s</span></div>
+              <div class="shot" data-shot="3"><div class="shot-thumb t3"></div><span class="chip">3</span><span class="shot-dur">1.4s</span></div>
+              <button class="shot-add" id="shot-add" title="Add shot"><svg class="ic"><use href="#i-plus"/></svg></button>
+            </div>
+          </div>
+
+          <!-- Prompt -->
+          <div class="panel">
+            <label class="panel-label" for="prompt">Prompt</label>
+            <textarea id="prompt" rows="4" maxlength="4000" placeholder="Describe this scene"></textarea>
+            <div class="prompt-actions">
+              <button class="btn ghost sm" id="btn-addmedia"><svg class="ic"><use href="#i-image"/></svg>Add media</button>
+              <button class="btn ghost sm" id="btn-references"><svg class="ic"><use href="#i-layers"/></svg>References</button>
+            </div>
+          </div>
+
+          <!-- Contrôles : durée / ratio / résolution -->
+          <div class="controls-row">
+            <div class="dd" data-dd data-history id="dd-dur">
+              <button class="dd-btn ctrl"><svg class="ic"><use href="#i-clock"/></svg><span class="dd-value">4s</span><svg class="ic chev"><use href="#i-chev"/></svg></button>
+              <div class="dd-menu">
+                <button class="dd-item active" data-val="4s">4s</button>
+                <button class="dd-item" data-val="5s">5s</button>
+                <button class="dd-item" data-val="8s">8s</button>
+                <button class="dd-item" data-val="10s">10s</button>
+                <button class="dd-item" data-val="12s">12s</button>
+              </div>
+            </div>
+            <div class="dd" data-dd data-history id="dd-ratio">
+              <button class="dd-btn ctrl"><svg class="ic"><use href="#i-crop"/></svg><span class="dd-value">16:9</span><svg class="ic chev"><use href="#i-chev"/></svg></button>
+              <div class="dd-menu">
+                <button class="dd-item active" data-val="16:9">16:9</button>
+                <button class="dd-item" data-val="9:16">9:16</button>
+                <button class="dd-item" data-val="1:1">1:1</button>
+                <button class="dd-item" data-val="4:3">4:3</button>
+                <button class="dd-item" data-val="21:9">21:9</button>
+              </div>
+            </div>
+            <div class="dd" data-dd data-history id="dd-res">
+              <button class="dd-btn ctrl"><svg class="ic"><use href="#i-monitor"/></svg><span class="dd-value">720p</span><svg class="ic chev"><use href="#i-chev"/></svg></button>
+              <div class="dd-menu">
+                <button class="dd-item active" data-val="720p">720p</button>
+                <button class="dd-item" data-val="1080p">1080p</button>
+                <button class="dd-item" data-val="4K">4K</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Genre / Movement -->
+          <div class="dropdowns-row">
+            <div class="dd" data-dd data-history id="dd-genre">
+              <button class="dd-btn field"><span class="field-label">Genre</span><span class="dd-value">None</span><svg class="ic chev"><use href="#i-chev"/></svg></button>
+              <div class="dd-menu">
+                <button class="dd-item active" data-val="None">None</button>
+                <button class="dd-item" data-val="Cinematic">Cinematic</button>
+                <button class="dd-item" data-val="Sci-Fi">Sci-Fi</button>
+                <button class="dd-item" data-val="Noir">Noir</button>
+                <button class="dd-item" data-val="Documentary">Documentary</button>
+                <button class="dd-item" data-val="Music video">Music video</button>
+              </div>
+            </div>
+            <div class="dd" data-dd data-history id="dd-move">
+              <button class="dd-btn field"><span class="field-label">Movement</span><span class="dd-value">None</span><svg class="ic chev"><use href="#i-chev"/></svg></button>
+              <div class="dd-menu">
+                <button class="dd-item active" data-val="None">None</button>
+                <button class="dd-item" data-val="Zoom in">Zoom in</button>
+                <button class="dd-item" data-val="Zoom out">Zoom out</button>
+                <button class="dd-item" data-val="Pan left">Pan left</button>
+                <button class="dd-item" data-val="Pan right">Pan right</button>
+                <button class="dd-item" data-val="Dolly in">Dolly in</button>
+                <button class="dd-item" data-val="Orbit">Orbit</button>
+                <button class="dd-item" data-val="Crane up">Crane up</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Speedramp -->
+          <div class="panel">
+            <div class="panel-row">
+              <label class="panel-label">Speedramp</label>
+              <span class="value-chip" id="ramp-label">Linear</span>
+              <button class="icon-btn sm" id="ramp-reset" title="Reset to Linear"><svg class="ic"><use href="#i-undo"/></svg></button>
+            </div>
+            <div class="ramp-canvas" id="ramp-canvas">
+              <svg id="ramp-svg" viewBox="0 0 260 64" preserveAspectRatio="none">
+                <line x1="0" y1="16" x2="260" y2="16" class="grid"/>
+                <line x1="0" y1="32" x2="260" y2="32" class="grid"/>
+                <line x1="0" y1="48" x2="260" y2="48" class="grid"/>
+                <path id="ramp-curve" d="M8 32 L128 32 L252 32"/>
+              </svg>
+              <span class="ramp-pt p0" style="left:3.1%"></span>
+              <span class="ramp-pt mid" id="ramp-mid" style="left:50%"></span>
+              <span class="ramp-pt p2" style="left:96.9%"></span>
+            </div>
+            <div class="ramp-scale"><span>0s</span><span>2s</span><span id="ramp-scale-end">4s</span></div>
+          </div>
+
+          <!-- Generate -->
+          <button class="generate" id="btn-generate">
+            <svg class="ic"><use href="#i-sparkle"/></svg>
+            <span id="gen-label">Generate</span>
+            <span class="gen-bar" id="gen-bar"></span>
+          </button>
+          <p class="gen-info" role="status"><svg class="ic"><use href="#i-info"/></svg><span id="gen-info">Seedance 2.0 · Facturation selon votre compte fal.ai</span></p>
+
+        </div>
+      </section>
+
+      <!-- ============ 5. STAGE (aperçu + timeline) ============ -->
+      <section class="stage">
+
+        <div class="stage-tabs">
+          <button class="stage-tab active" data-stab="create">Create</button>
+          <button class="stage-tab" data-stab="refs">References</button>
+          <span class="stage-tabs-right"><span class="badge">Seedance 2.0</span></span>
+        </div>
+
+        <div class="stage-body">
+
+          <!-- Viewport -->
+          <div class="viewport" id="viewport">
+            <div class="scene-wrap" id="scene-wrap">
+              <div class="scene" id="scene">
+
+                <svg viewBox="0 0 640 360" preserveAspectRatio="xMidYMid slice">
+                  <defs>
+                    <linearGradient id="skyG" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0" stop-color="#070714"/><stop offset=".55" stop-color="#150f2e"/><stop offset="1" stop-color="#2a1550"/>
+                    </linearGradient>
+                    <radialGradient id="moonG"><stop offset="0" stop-color="#cfd6ff" stop-opacity=".9"/><stop offset="1" stop-color="#cfd6ff" stop-opacity="0"/></radialGradient>
+                    <linearGradient id="roadG" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0" stop-color="#101018"/><stop offset="1" stop-color="#1b1b26"/>
+                    </linearGradient>
+                    <linearGradient id="beamG" x1="0" y1="0" x2="1" y2="0">
+                      <stop offset="0" stop-color="#ffe9b0" stop-opacity=".55"/><stop offset="1" stop-color="#ffe9b0" stop-opacity="0"/>
+                    </linearGradient>
+                    <linearGradient id="carG" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0" stop-color="#39415f"/><stop offset="1" stop-color="#12141f"/>
+                    </linearGradient>
+                    <radialGradient id="vigG" cx=".5" cy=".5" r=".75">
+                      <stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".6"/>
+                    </radialGradient>
+                  </defs>
+
+                  <rect width="640" height="360" fill="url(#skyG)"/>
+
+                  <!-- stars -->
+                  <g class="stars" fill="#dfe3ff">
+                    <circle cx="60" cy="40" r="1.2" opacity=".8"/><circle cx="120" cy="70" r=".9" opacity=".5"/>
+                    <circle cx="180" cy="30" r="1.1" opacity=".7"/><circle cx="240" cy="55" r=".8" opacity=".45"/>
+                    <circle cx="300" cy="25" r="1.2" opacity=".75"/><circle cx="360" cy="60" r=".9" opacity=".5"/>
+                    <circle cx="420" cy="35" r="1" opacity=".65"/><circle cx="470" cy="80" r=".8" opacity=".4"/>
+                    <circle cx="30" cy="90" r="1" opacity=".6"/><circle cx="90" cy="115" r=".7" opacity=".35"/>
+                    <circle cx="200" cy="105" r=".8" opacity=".4"/><circle cx="330" cy="95" r=".7" opacity=".3"/>
+                    <circle cx="560" cy="120" r="1" opacity=".5"/><circle cx="610" cy="60" r=".9" opacity=".55"/>
+                    <circle cx="620" cy="130" r=".7" opacity=".35"/><circle cx="580" cy="40" r="1" opacity=".6"/>
+                  </g>
+
+                  <!-- moon -->
+                  <circle cx="508" cy="66" r="42" fill="url(#moonG)" opacity=".55"/>
+                  <circle cx="508" cy="66" r="17" fill="#e8ecff"/>
+
+                  <!-- skyline back -->
+                  <g fill="#0d0d20">
+                    <rect x="30" y="118" width="44" height="82"/><rect x="82" y="96" width="34" height="104"/>
+                    <rect x="120" y="132" width="28" height="68"/><rect x="152" y="108" width="40" height="92"/>
+                    <rect x="196" y="124" width="30" height="76"/><rect x="238" y="90" width="38" height="110"/>
+                    <rect x="286" y="120" width="26" height="80"/><rect x="318" y="102" width="34" height="98"/>
+                    <rect x="360" y="128" width="24" height="72"/><rect x="390" y="112" width="40" height="88"/>
+                    <rect x="436" y="96" width="30" height="104"/><rect x="472" y="122" width="26" height="78"/>
+                    <rect x="504" y="106" width="34" height="94"/><rect x="544" y="128" width="22" height="72"/>
+                    <rect x="574" y="100" width="30" height="100"/><rect x="610" y="120" width="24" height="80"/>
+                  </g>
+                  <g fill="#6d5bc0" opacity=".55">
+                    <rect x="40" y="130" width="3" height="4"/><rect x="52" y="146" width="3" height="4"/>
+                    <rect x="88" y="108" width="3" height="4"/><rect x="100" y="124" width="3" height="4"/>
+                    <rect x="160" y="118" width="3" height="4"/><rect x="246" y="100" width="3" height="4"/>
+                    <rect x="258" y="116" width="3" height="4"/><rect x="326" y="112" width="3" height="4"/>
+                    <rect x="398" y="124" width="3" height="4"/><rect x="446" y="110" width="3" height="4"/>
+                    <rect x="512" y="118" width="3" height="4"/><rect x="582" y="116" width="3" height="4"/>
+                  </g>
+                  <rect x="346" y="146" width="3" height="44" fill="#b06bff" opacity=".75"/>
+                  <rect x="60" y="160" width="26" height="3" fill="#38bdf8" opacity=".3"/>
+
+                  <!-- horizon haze -->
+                  <rect x="0" y="186" width="640" height="18" fill="#241a3e" opacity=".45"/>
+
+                  <!-- road -->
+                  <path d="M250 200 H390 L660 360 H-20 Z" fill="url(#roadG)"/>
+                  <g stroke="#b9b3d6" stroke-linecap="round" opacity=".5">
+                    <line x1="320" y1="206" x2="320" y2="222" stroke-width="2"/>
+                    <line x1="320" y1="232" x2="320" y2="262" stroke-width="4"/>
+                    <line x1="320" y1="274" x2="320" y2="336" stroke-width="7"/>
+                  </g>
+                  <path d="M250 200 L36 360" stroke="#2c2c3c" stroke-width="2" fill="none"/>
+                  <path d="M390 200 L604 360" stroke="#2c2c3c" stroke-width="2" fill="none"/>
+
+                  <!-- street lamps -->
+                  <g>
+                    <rect x="149" y="196" width="2.5" height="66" fill="#1c1c26"/>
+                    <circle cx="150" cy="196" r="14" fill="#ffd9a0" opacity=".16"/>
+                    <circle cx="150" cy="196" r="4.5" fill="#ffd9a0"/>
+                    <ellipse cx="150" cy="266" rx="34" ry="7" fill="#ffd9a0" opacity=".1"/>
+                    <rect x="469" y="196" width="2.5" height="66" fill="#1c1c26"/>
+                    <circle cx="470" cy="196" r="14" fill="#ffd9a0" opacity=".16"/>
+                    <circle cx="470" cy="196" r="4.5" fill="#ffd9a0"/>
+                    <ellipse cx="470" cy="266" rx="34" ry="7" fill="#ffd9a0" opacity=".1"/>
+                  </g>
+
+                  <!-- car -->
+                  <g class="car" transform="translate(258 258)">
+                    <ellipse cx="66" cy="58" rx="64" ry="7" fill="#000" opacity=".5"/>
+                    <path class="beam" d="M118 36 L236 20 L236 62 L118 50 Z" fill="url(#beamG)"/>
+                    <circle cx="8" cy="36" r="6" fill="#ff3b4e" opacity=".35"/>
+                    <path d="M4 46 C4 30 16 20 34 16 L46 8 C54 4 74 4 82 9 L96 19 C112 23 124 31 126 41 L126 49 C126 52 124 54 120 54 L10 54 C6 54 4 52 4 48 Z" fill="url(#carG)" stroke="#2b3350" stroke-width="1"/>
+                    <path d="M46 17l10-7c6-3 18-3 23 1l11 9H46z" fill="#8ea2ff" opacity=".3"/>
+                    <path d="M34 24 L88 12" stroke="rgba(255,255,255,.14)" stroke-width="2" fill="none"/>
+                    <circle cx="6" cy="36" r="2.5" fill="#ff5b6a"/>
+                    <circle cx="124" cy="42" r="3.2" fill="#ffedb0"/>
+                    <circle cx="124" cy="42" r="7" fill="#ffe9a8" opacity=".4"/>
+                    <circle cx="32" cy="52" r="10.5" fill="#0a0a10" stroke="#23232e" stroke-width="1.5"/>
+                    <circle cx="32" cy="52" r="4" fill="#34344a"/>
+                    <circle cx="98" cy="52" r="10.5" fill="#0a0a10" stroke="#23232e" stroke-width="1.5"/>
+                    <circle cx="98" cy="52" r="4" fill="#34344a"/>
+                  </g>
+
+                  <!-- vignette -->
+                  <rect width="640" height="360" fill="url(#vigG)" opacity=".55"/>
+                </svg>
+              </div>
+
+              <div class="ref-blend" id="ref-blend"></div>
+              <span class="watermark">Preview</span>
+
+              <!-- overlay top-left : regenerate / variants -->
+              <div class="ov ov-tl">
+                <button class="ov-btn" id="btn-regen" title="Regenerate"><svg class="ic"><use href="#i-refresh"/></svg></button>
+                <button class="ov-btn" id="btn-variants" title="Variants"><svg class="ic"><use href="#i-layers"/></svg></button>
+              </div>
+
+              <!-- overlay top-right : camera / flip / refresh + 2 sliders -->
+              <div class="ov ov-tr">
+                <div class="ov-tools">
+                  <button class="ov-btn" id="btn-camera" title="Camera settings"><svg class="ic"><use href="#i-camera"/></svg></button>
+                  <button class="ov-btn" id="btn-flip" title="Flip"><svg class="ic"><use href="#i-flip"/></svg></button>
+                  <button class="ov-btn" id="btn-view-reset" title="Reset view"><svg class="ic"><use href="#i-refresh"/></svg></button>
+                </div>
+                <div class="ov-sliders">
+                  <div class="vslider">
+                    <div class="vbox"><input type="range" class="v" id="slider-pan" min="-50" max="50" value="0"></div>
+                    <label>Pan</label>
+                  </div>
+                  <div class="vslider">
+                    <div class="vbox"><input type="range" class="v" id="slider-tilt" min="-50" max="50" value="0"></div>
+                    <label>Tilt</label>
+                  </div>
+                </div>
+              </div>
+
+              <!-- overlay focal length -->
+              <div class="ov ov-focal">
+                <div class="ov-card">
+                  <div class="ov-card-head"><span>Focal length</span><output id="focal-out">35mm</output></div>
+                  <input type="range" id="slider-focal" min="16" max="85" value="35">
+                </div>
+              </div>
+
+              <!-- overlay bottom-left : reference + sliders -->
+              <div class="ov ov-bl">
+                <div class="ref-thumb t2" id="ref-thumb">
+                  <button class="ref-cam" id="ref-cam" title="Reference influence"><svg class="ic"><use href="#i-camera"/></svg></button>
+                </div>
+                <div class="ov-sliders">
+                  <div class="vslider">
+                    <div class="vbox"><input type="range" class="v" id="slider-pos" min="0" max="100" value="50"></div>
+                    <label>Position</label>
+                  </div>
+                  <div class="vslider">
+                    <div class="vbox"><input type="range" class="v" id="slider-int" min="0" max="100" value="60"></div>
+                    <label>Intensity</label>
+                  </div>
+                </div>
+              </div>
+
+              <!-- generation overlay -->
+              <div class="gen-overlay" id="gen-overlay" aria-hidden="true">
+                <div class="spinner"></div>
+                <div class="gen-status" id="gen-status" role="status">Génération en cours…</div>
+              </div>
+            </div>
+
+            <!-- player bar -->
+            <div class="player-bar">
+              <button class="pbtn" id="btn-prev" title="Previous"><svg class="ic"><use href="#i-skipb"/></svg></button>
+              <button class="pbtn play" id="btn-play" title="Play / Pause (Space)">
+                <svg class="ic ic-play"><use href="#i-play"/></svg>
+                <svg class="ic ic-pause"><use href="#i-pause"/></svg>
+              </button>
+              <button class="pbtn" id="btn-next" title="Next"><svg class="ic"><use href="#i-skipf"/></svg></button>
+              <div class="time"><span id="t-cur">00:0.0</span><span class="muted"> / </span><span id="t-total" class="muted">00:4.0</span></div>
+              <div class="progress"><span id="pbar"></span></div>
+              <button class="pbtn" id="btn-full" title="Fullscreen"><svg class="ic"><use href="#i-max"/></svg></button>
+            </div>
+          </div>
+
+          <!-- References grid -->
+          <div class="refs-grid" id="refs-grid" hidden>
+            <div class="ref-card t1 active"><span class="ref-tag">Ref 01</span></div>
+            <div class="ref-card t2"><span class="ref-tag">Ref 02</span></div>
+            <div class="ref-card t3"><span class="ref-tag">Ref 03</span></div>
+            <div class="ref-card t4"><span class="ref-tag">Ref 04</span></div>
+            <div class="ref-card t5"><span class="ref-tag">Ref 05</span></div>
+            <div class="ref-card t6"><span class="ref-tag">Ref 06</span></div>
+            <div class="ref-card t7"><span class="ref-tag">Ref 07</span></div>
+            <div class="ref-card t8"><span class="ref-tag">Ref 08</span></div>
+            <button class="ref-card ref-add"><svg class="ic"><use href="#i-plus"/></svg><span class="ref-tag">Add reference</span></button>
+          </div>
+
+          <!-- ============ 6. TIMELINE ============ -->
+          <section class="timeline">
+            <div class="tl-toolbar">
+              <button class="tbtn" id="tl-zoomout" title="Zoom out"><svg class="ic"><use href="#i-zout"/></svg></button>
+              <span class="tl-zoom-label" id="tl-zoom">100%</span>
+              <button class="tbtn" id="tl-zoomin" title="Zoom in"><svg class="ic"><use href="#i-zin"/></svg></button>
+              <span class="vsep"></span>
+              <button class="tbtn" id="tl-undo" title="Undo" disabled><svg class="ic"><use href="#i-undo"/></svg></button>
+              <button class="tbtn" id="tl-redo" title="Redo" disabled><svg class="ic"><use href="#i-redo"/></svg></button>
+              <span class="vsep"></span>
+              <button class="tbtn play" id="tl-play" title="Play / Pause">
+                <svg class="ic ic-play"><use href="#i-play"/></svg>
+                <svg class="ic ic-pause"><use href="#i-pause"/></svg>
+              </button>
+              <span class="tl-time"><span id="tl-t-cur">00:0.0</span><span class="muted"> / </span><span id="tl-total" class="muted">00:4.0</span></span>
+              <span class="spacer"></span>
+              <div class="dd right" data-dd id="dd-export">
+                <button class="dd-btn export-btn"><svg class="ic"><use href="#i-download"/></svg>Export</button>
+                <div class="dd-menu">
+                  <button class="dd-item" data-val="Export video · MP4">Export video · MP4</button>
+                  <button class="dd-item" data-val="Export frame · PNG">Export frame · PNG</button>
+                  <button class="dd-item" data-val="Export project · ZIP">Export project · ZIP</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="tl-main">
+              <div class="tl-headers" id="tl-headers">
+                <div class="tl-corner"><span id="tl-corner-t">00:0.0</span></div>
+                <button class="tl-add" id="tl-add"><svg class="ic"><use href="#i-plus"/></svg>Add scene</button>
+                <div class="tl-h row-audio"><svg class="ic"><use href="#i-clapper"/></svg><span>Scene 1</span><span class="tl-head-meta">Audio</span></div>
+                <div class="tl-h row-shot"><svg class="ic"><use href="#i-film"/></svg><span>Shot 1</span><span class="tl-head-meta">Linear</span></div>
+                <div class="tl-h row-film"><svg class="ic"><use href="#i-image"/></svg><span>Filmstrip</span><span class="tl-head-meta">Keys</span></div>
+              </div>
+              <div class="tl-lanes-wrap" id="tl-lanes-wrap">
+                <div class="tl-inner" id="tl-inner">
+                  <div class="tl-ruler" id="tl-ruler"></div>
+                  <div class="tl-lane row-audio" id="scene-one-clips">
+                    <div class="clip audio-clip" data-dur="4" id="clip-audio">
+                      <svg class="ic wave-ic"><use href="#i-music"/></svg>
+                      <div class="wave"><svg id="wave" viewBox="0 0 480 32" preserveAspectRatio="none"></svg></div>
+                      <div class="wave-prog" id="wave-prog"><svg id="wave2" viewBox="0 0 480 32" preserveAspectRatio="none"></svg></div>
+                      <span class="clip-dur" data-dur-text="s1">4.0s</span>
+                    </div>
+                  </div>
+                  <div class="tl-lane row-shot">
+                    <div class="clip shot-clip" data-dur="4" id="clip-shot">
+                      <span class="shot-thumb t2"></span>
+                      <span class="shot-badge">Linear</span>
+                      <span class="shot-dur" data-dur-text="s">4s</span>
+                    </div>
+                  </div>
+                  <div class="tl-lane row-film">
+                    <div class="clip film-clip" data-dur="4" id="clip-film">
+                      <div class="thumbs" id="film-thumbs"></div>
+                      <div class="curves">
+                        <svg viewBox="0 0 100 20" preserveAspectRatio="none">
+                          <path class="c-green" d="M0,15 C18,4 34,17 50,8 S78,15 100,5" vector-effect="non-scaling-stroke"/>
+                          <path class="c-blue" d="M0,11 C22,3 44,15 62,6 S84,11 100,13" vector-effect="non-scaling-stroke"/>
+                        </svg>
+                        <i class="kf green" style="left:0%"></i><i class="kf blue" style="left:25%"></i><i class="kf green" style="left:50%"></i><i class="kf blue" style="left:75%"></i><i class="kf green" style="left:100%"></i>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="playhead" id="playhead"><i class="ph-cap"></i><i class="ph-line"></i></div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+        </div>
+      </section>
+
+    </div>
+
+    <!-- ===================== PAGES ===================== -->
+
+    <!-- Projects -->
+    <section class="page" id="page-projects" hidden aria-labelledby="projects-title">
+      <header class="page-head">
+        <div>
+          <h1 id="projects-title" tabindex="-1">Projects</h1>
+          <p>Open a project in the studio or start a new one.</p>
+        </div>
+        <button class="btn primary sm" id="page-new-project"><svg class="ic"><use href="#i-plus"/></svg>New project</button>
+      </header>
+      <div class="project-grid" id="project-grid"></div>
+    </section>
+
+    <!-- Directory (assets) -->
+    <section class="page" id="page-directory" hidden aria-labelledby="dir-title">
+      <header class="page-head">
+        <div>
+          <h1 id="dir-title" tabindex="-1">Assets</h1>
+          <nav class="crumbs" id="dir-crumbs" aria-label="Breadcrumb"></nav>
+        </div>
+        <label class="page-search">
+          <svg class="ic" aria-hidden="true"><use href="#i-search"/></svg>
+          <input id="dir-filter" type="text" placeholder="Filter by name" autocomplete="off" aria-label="Filter assets by name">
+        </label>
+      </header>
+      <div class="pill-row" id="dir-types" role="group" aria-label="Filter by type">
+        <button class="pill-btn active" data-type="all" aria-pressed="true">All</button>
+        <button class="pill-btn" data-type="video" aria-pressed="false">Videos</button>
+        <button class="pill-btn" data-type="image" aria-pressed="false">Images</button>
+        <button class="pill-btn" data-type="audio" aria-pressed="false">Audio</button>
+      </div>
+      <div class="asset-grid" id="dir-grid"></div>
+      <p class="page-empty" id="dir-empty" role="status" hidden></p>
+      <div class="dir-detail" id="dir-detail" hidden>
+        <div class="dir-detail-text">
+          <strong id="dir-detail-name"></strong>
+          <span id="dir-detail-meta"></span>
+        </div>
+        <button class="btn ghost sm" id="dir-detail-open">Open project</button>
+      </div>
+    </section>
+
+    <!-- Chat -->
+    <section class="page chat-page" id="page-chat" hidden aria-labelledby="chat-title">
+      <header class="page-head">
+        <div>
+          <h1 id="chat-title" tabindex="-1">Chat</h1>
+          <p>Brainstorm prompts and camera moves. Replies are generated locally; no AI service is connected.</p>
+        </div>
+        <button class="btn ghost sm" id="chat-new"><svg class="ic"><use href="#i-plus"/></svg>New chat</button>
+      </header>
+      <div class="chat-log" id="chat-log" role="log" aria-live="polite" aria-label="Conversation"></div>
+      <div class="chat-suggest" id="chat-suggest">
+        <button class="pill-btn" type="button" data-text="A lighthouse in a storm at night">Lighthouse in a storm</button>
+        <button class="pill-btn" type="button" data-text="Which camera movements suit a 4 second clip?">Camera movements</button>
+        <button class="pill-btn" type="button" data-text="A neon street after the rain">Neon street</button>
+      </div>
+      <form class="chat-form" id="chat-form">
+        <textarea id="chat-input" rows="1" maxlength="600" placeholder="Describe a scene or ask for ideas…" aria-label="Message"></textarea>
+        <button class="btn primary sm" type="submit" id="chat-send" aria-label="Send message"><svg class="ic"><use href="#i-send"/></svg></button>
+      </form>
+    </section>
+
+    <!-- Upgrade -->
+    <section class="page" id="page-upgrade" hidden aria-labelledby="upgrade-title">
+      <header class="page-head center">
+        <h1 id="upgrade-title" tabindex="-1">Upgrade your plan</h1>
+        <p>More credits, higher resolution and room for every project.</p>
+        <div class="billing" role="group" aria-label="Billing period">
+          <button class="pill-btn active" data-bill="monthly" aria-pressed="true">Monthly</button>
+          <button class="pill-btn" data-bill="yearly" aria-pressed="false">Yearly<span class="save">-20%</span></button>
+        </div>
+      </header>
+      <div class="plans">
+        <article class="plan">
+          <h2>Free</h2>
+          <p class="plan-desc">Try the studio.</p>
+          <p class="plan-price"><span class="amount">$0</span><small>/mo</small></p>
+          <ul>
+            <li><svg class="ic"><use href="#i-check"/></svg>100 credits per month</li>
+            <li><svg class="ic"><use href="#i-check"/></svg>720p exports</li>
+            <li><svg class="ic"><use href="#i-check"/></svg>2 GB storage</li>
+            <li><svg class="ic"><use href="#i-check"/></svg>3 projects</li>
+          </ul>
+          <button class="btn ghost" disabled>Current plan</button>
+        </article>
+        <article class="plan featured">
+          <span class="plan-flag">Most popular</span>
+          <h2>Pro</h2>
+          <p class="plan-desc">For creators shipping every week.</p>
+          <p class="plan-price"><span class="amount">$<span data-monthly="24" data-yearly="19">24</span></span><small class="plan-period">/mo</small></p>
+          <ul>
+            <li><svg class="ic"><use href="#i-check"/></svg>2,000 credits per month</li>
+            <li><svg class="ic"><use href="#i-check"/></svg>1080p exports, no watermark</li>
+            <li><svg class="ic"><use href="#i-check"/></svg>50 GB storage</li>
+            <li><svg class="ic"><use href="#i-check"/></svg>Unlimited projects</li>
+          </ul>
+          <button class="btn primary plan-cta" data-plan="Pro">Upgrade to Pro</button>
+        </article>
+        <article class="plan">
+          <h2>Studio</h2>
+          <p class="plan-desc">For teams and heavy production.</p>
+          <p class="plan-price"><span class="amount">$<span data-monthly="79" data-yearly="63">79</span></span><small class="plan-period">/mo</small></p>
+          <ul>
+            <li><svg class="ic"><use href="#i-check"/></svg>10,000 credits per month</li>
+            <li><svg class="ic"><use href="#i-check"/></svg>4K exports</li>
+            <li><svg class="ic"><use href="#i-check"/></svg>500 GB storage</li>
+            <li><svg class="ic"><use href="#i-check"/></svg>5 team seats and priority queue</li>
+          </ul>
+          <button class="btn ghost plan-cta" data-plan="Studio">Upgrade to Studio</button>
+        </article>
+      </div>
+      <p class="plan-foot">Sample pricing. Billing isn't connected yet; generation is billed to your fal.ai account. <button class="link-btn" id="upgrade-sales">Contact sales</button></p>
+    </section>
+
+    <section class="page" id="page-section" hidden aria-labelledby="section-title">
+      <div class="page-head">
+        <div>
+          <h1 id="section-title" tabindex="-1"></h1>
+          <p id="section-desc"></p>
+        </div>
+      </div>
+      <div id="section-body"></div>
+    </section>
+  </div>
+</div>
+
+<div class="toasts" id="toasts"></div>
+
+<script src="app.js"></script>
+</body>
+</html>
