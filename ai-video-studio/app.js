@@ -125,7 +125,6 @@ function selectItem(dd, item) {
 
   syncOption(dd, val);
   if (dd.id === 'dd-ws') toast(`Switched to ${val}`);
-  else if (dd.id === 'dd-export') toast(`${val} — queued (demo)`, 'download');
 
   if (dd.hasAttribute('data-history') && old && old !== val) {
     const restore = v => {
@@ -326,7 +325,7 @@ function seek(t) {
   renderTime();
 }
 
-function appendClip(video) {
+function appendClip(video, id) {
   const previous = state.clips.at(-1);
   const start = previous ? previous.start + previous.duration : 0;
   const duration = video.duration;
@@ -339,7 +338,7 @@ function appendClip(video) {
   button.setAttribute('aria-label', `${name}, ${duration.toFixed(2)} secondes`);
   // Le pointeur utilise le scrub de la timeline ; Entrée/Espace sélectionne le début.
   button.onclick = e => { if (!e.detail) seek(start); };
-  const clip = { start, duration, video, button };
+  const clip = { start, duration, video, button, id };
   video.ontimeupdate = () => {
     if (currentClip === clip) { state.t = start + video.currentTime; renderTime(); }
   };
@@ -468,29 +467,145 @@ $('#tl-add').onclick = () => {
 
 /* ---------- Projects ---------- */
 const list = $('#project-list');
-list.addEventListener('click', e => {
-  const li = e.target.closest('.project'); if (!li) return;
+const defaults = { ...generationParams };
+const drafts = new Map();
+let director = { idea: '', template: 0, scenes: [] };
+let projectBusy = false;
+function projectRow(name, meta, id) {
+  const li = el('li', 'project');
+  li.dataset.name = name;
+  if (id) li.dataset.id = id;
+  li.append(el('span', 'project-dot'), el('span', 'project-name', name), el('span', 'project-meta', meta));
+  list.prepend(li);
+  return li;
+}
+function uniqueName(base) {
+  let name = base, n = 2;
+  while (projectNames().includes(name)) name = `${base} ${n++}`;
+  return name;
+}
+async function loadProjects() {
+  try {
+    const projects = await api('projects');
+    for (const p of projects.reverse()) {
+      if ($$('.project', list).some(row => row.dataset.id === p.id)) continue;
+      const li = projectRow(uniqueName(p.name), `${p.count} clips`, p.id);
+      li.dataset.savedName = p.name;
+    }
+    if (curView === 'projects') renderProjects();
+  } catch (err) { toast(errorText(err), 'info'); }
+}
+function snapshot() {
+  const { startFrameUrl, endFrameUrl, ...params } = generationParams;
+  return { params, director, clips: state.clips.map(c => c.id) };
+}
+function canSwitch() {
+  if (!projectBusy && !state.gen && !uploads.size) return true;
+  toast('Wait for the current operation to finish.', 'info');
+  return false;
+}
+function activate(li, project, videos) {
+  const params = { ...defaults, ...project.params };
+  const options = Object.entries(paramByDropdown).map(([id, key]) => {
+    const dd = $(`#${id}`);
+    const value = key === 'duration' ? `${params[key]}s` : params[key];
+    const item = $$('.dd-item', dd).find(b => b.dataset.val === value);
+    if (!item) throw new Error(`Unsupported project setting: ${key}`);
+    return [dd, item];
+  });
+  const previous = $('.project.active', list);
+  if (previous) drafts.set(previous, { project: snapshot(), videos: state.clips.map(c => c.video) });
+  setPlaying(false);
+  currentClip?.video.remove();
+  currentClip = null;
+  for (const clip of state.clips) clip.button.remove();
+  state.clips = [];
+  state.t = 0;
+  $('#clip-audio').hidden = false;
+  $('#tl-headers .row-audio .tl-head-meta').textContent = 'Audio';
+  $('#scene > svg').removeAttribute('hidden');
+  setStageView('create');
+  applyShot();
+  for (const thumb of $$('.frame-thumb[role="button"]')) thumb.click();
+  promptEl.value = params.prompt;
+  promptEl.oninput();
+  for (const [dd, item] of options) selectItem(dd, item);
+  undoStack.length = redoStack.length = 0;
+  histBtns();
+  director = project.director;
+  videos.forEach((video, i) => appendClip(video, project.clips[i]));
+  seek(0);
   $$('.project', list).forEach(x => x.classList.toggle('active', x === li));
   $('#topbar-project').textContent = li.dataset.name;
+  $('#gen-info').textContent = 'Seedance 2.0 · Facturation selon votre compte fal.ai';
+}
+function newProject(name = 'Untitled project') {
+  if (!canSwitch()) return false;
+  const li = projectRow(uniqueName(name), 'Draft');
+  activate(li, { director: { idea: '', template: 0, scenes: [] }, clips: [] }, []);
+  go('studio');
+  return true;
+}
+async function saveProject() {
+  if (!canSwitch()) return;
+  const li = $('.project.active', list);
+  const suggested = li.dataset.name === 'New draft' ? uniqueName('Untitled project') : li.dataset.name;
+  const name = li.dataset.savedName ?? window.prompt('Project name', suggested)?.trim();
+  if (name == null) return;
+  if (!name || name.length > 80) return toast('Choose a name of 1 to 80 characters.', 'info');
+  if (!li.dataset.id && $$('.project', list).some(row => row !== li && row.dataset.name === name))
+    return toast('Choose a different project name.', 'info');
+  const id = li.dataset.id || crypto.randomUUID();
+  projectBusy = true;
+  const button = $('#save-project');
+  button.textContent = 'Saving…';
+  try {
+    const project = snapshot();
+    await api(`projects/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...project, name }) });
+    if (!li.dataset.id) {
+      li.dataset.id = id;
+      li.dataset.savedName = li.dataset.name = name;
+      $('.project-name', li).textContent = $('#topbar-project').textContent = name;
+    }
+    $('.project-meta', li).textContent = `${project.clips.length} clips`;
+    if (curView === 'director') $('#section-body h2').textContent = `Storyboard · ${li.dataset.name}`;
+    if (curView === 'projects') renderProjects();
+    toast('Project saved on this computer');
+  } catch (err) { toast(errorText(err), 'info'); }
+  finally { projectBusy = false; button.textContent = 'Save project'; }
+}
+$('#save-project').onclick = saveProject;
+$('#export-video').onclick = async e => {
+  if (!canSwitch()) return;
+  if (!state.clips.length) return toast('Generate a clip before exporting.', 'info');
+  const button = e.currentTarget;
+  button.disabled = true;
+  const label = button.lastChild;
+  label.textContent = 'Exporting…';
+  const name = $('#topbar-project').textContent;
+  try {
+    const res = await fetch('/api/export', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ clips: snapshot().clips }) });
+    if (res.headers.get('content-type')?.includes('application/json')) throw new Error((await res.json()).error);
+    if (!res.ok || !res.headers.get('content-type')?.includes('video/mp4')) throw new Error('MP4 export failed. Check the local server.');
+    const a = el('a');
+    a.href = URL.createObjectURL(await res.blob());
+    a.download = `${name}.mp4`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  } catch (err) { toast(errorText(err), 'info'); }
+  finally { button.disabled = false; label.textContent = 'Export MP4'; }
+};
+list.addEventListener('click', e => {
+  const li = e.target.closest('.project'); if (!li) return;
+  openProject(li.dataset.name);
 });
 $('#project-search').addEventListener('input', e => {
   const q = e.target.value.toLowerCase();
   $$('.project', list).forEach(li => li.style.display = li.dataset.name.toLowerCase().includes(q) ? '' : 'none');
 });
-let untitled = 0;
-$('#btn-add-project').onclick = () => {
-  untitled++;
-  const name = `Untitled project ${untitled}`;
-  const li = document.createElement('li');
-  li.className = 'project active';
-  li.dataset.name = name;
-  li.innerHTML = `<span class="project-dot"></span><span class="project-name">${name}</span><span class="project-meta">0 shots</span>`;
-  list.prepend(li);
-  $$('.project', list).forEach(x => x.classList.toggle('active', x === li));
-  $('#topbar-project').textContent = name;
-  pushH(`Project "${name}" created`, () => li.remove(), () => list.prepend(li));
-  toast('Project created', 'plus');
-};
+$('#btn-add-project').onclick = () => newProject();
 
 /* ---------- Recherche topbar ---------- */
 $('#topbar-search-input').addEventListener('keydown', e => {
@@ -503,10 +618,11 @@ $('#topbar-search-input').addEventListener('keydown', e => {
 
 /* ---------- Pages (Projects, Assets, Chat, Upgrade) ---------- */
 const VIEWS = {
+  home: '#page-home',
   studio: '#content', projects: '#page-projects', directory: '#page-directory',
   chat: '#page-chat', upgrade: '#page-upgrade',
 };
-const SECTION_NAMES = ['search', 'image', 'edit', 'upscale', 'audio', 'film', 'community', 'tools', 'apps', 'more'];
+const SECTION_NAMES = ['director', 'search', 'image', 'edit', 'upscale', 'audio', 'film', 'community', 'tools', 'apps', 'more'];
 for (const n of SECTION_NAMES) VIEWS[n] = '#page-section';
 let curView = 'studio';
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -525,9 +641,21 @@ function svgIcon(name, cls = '') {
   svg.append(use);
   return svg;
 }
+const motionButton = $('#home-motion');
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+function pausePreview(paused) {
+  $('.home-shot').classList.toggle('paused', paused);
+  motionButton.setAttribute('aria-label', paused ? 'Play animation' : 'Pause animation');
+  motionButton.replaceChildren(svgIcon(paused ? 'play' : 'pause'));
+}
+pausePreview(reducedMotion.matches);
+reducedMotion.addEventListener('change', e => pausePreview(e.matches));
+motionButton.onclick = () => pausePreview(!$('.home-shot').classList.contains('paused'));
+
 function route() {
-  const name = location.hash.replace(/^#\/?/, '');
+  const name = location.hash.replace(/^#\/?/, '') || 'home';
   curView = Object.hasOwn(VIEWS, name) ? name : 'studio';
+  $('#app').hidden = curView === 'home';
   if (curView !== 'studio') setPlaying(false);
   stopTimers();
   for (const sel of new Set(Object.values(VIEWS))) $(sel).hidden = sel !== VIEWS[curView];
@@ -552,9 +680,26 @@ window.addEventListener('hashchange', () => {
   if (location.hash.replace(/^#\/?/, '') !== curView) route();
 });
 
-function openProject(name) {
-  $$('.project', list).find(li => li.dataset.name === name)?.click();
-  go('studio');
+async function openProject(name) {
+  const li = $$('.project', list).find(row => row.dataset.name === name);
+  if (!li) return toast('Project unavailable.', 'info');
+  if (li.classList.contains('active')) return go('studio');
+  if (!canSwitch()) return;
+  projectBusy = true;
+  $('#app').inert = true;
+  try {
+    let draft = drafts.get(li);
+    if (!draft && li.dataset.id) {
+      const project = await api(`projects/${li.dataset.id}`, { signal: AbortSignal.timeout(15000) });
+      const signal = AbortSignal.timeout(60000);
+      const videos = await Promise.all(project.clips.map(id => loadVideo(`/api/clips/${id}`, signal)));
+      draft = { project, videos };
+    }
+    if (draft) activate(li, draft.project, draft.videos);
+    else activate(li, { director: { idea: '', template: 0, scenes: [] }, clips: [] }, []);
+    go('studio');
+  } catch (err) { toast(errorText(err), 'info'); }
+  finally { projectBusy = false; $('#app').inert = false; }
 }
 
 /* Projects page */
@@ -583,6 +728,7 @@ $('#page-new-project').onclick = () => { $('#btn-add-project').click(); renderPr
 /* Assets (directory) page: sample content, like the project list */
 const asset = (name, type, size, t, dur) => ({ name, type, size, t, dur });
 const ASSETS = {
+  __proto__: null,
   'Neon Night Drive': [
     asset('night-drive-wide.mp4', 'video', '18.2 MB', 2, '4.0s'),
     asset('rain-reflections.mp4', 'video', '12.7 MB', 5, '4.0s'),
@@ -826,6 +972,7 @@ function stopTimers() {
   playingId = null;
 }
 const SECTIONS = {
+  director: ['AI Director', 'Local templates · Edit the storyboard, then send each scene to the studio. Narration, music and transitions are planning notes only.', renderDirector],
   search: ['Search', 'Find projects, assets and pages in one place.', renderSearch],
   image: ['Image', 'Draft reference images from a prompt. Tiles are generated placeholders; no image model is connected.', renderImage],
   edit: ['Edit', 'Quick clip edits. Applying a tool only logs it; your clips are not modified.', renderEdit],
@@ -1134,6 +1281,68 @@ const TEMPLATES = [
   { name: 'Short story', scenes: ['Establishing wide', 'Character introduction', 'Turning point', 'Resolution at dusk'] },
   { name: 'Travel reel', scenes: ['Aerial arrival', 'Street life', 'Local food close-ups', 'Sunset viewpoint'] },
 ];
+function buildStoryboard() {
+  const template = TEMPLATES[director.template];
+  const scripts = [
+    ['Meet the unexpected.', 'Every detail has a purpose.', 'Made for your everyday.', 'Make it yours.'],
+    ['Listen to the silence.', 'A rhythm begins.', 'Let the pulse take over.', 'One last note.'],
+    ['It started on an ordinary day.', 'Someone had a different plan.', 'Then everything changed.', 'Nothing would be the same.'],
+    ['Some places call to you.', 'Follow the streets.', 'Taste the local flavors.', 'Stay for the last light.'],
+  ];
+  const score = ['Minimal electronic beat', 'Driving synths', 'Cinematic strings', 'Acoustic guitar'][director.template];
+  director.scenes = template.scenes.map((beat, i) => ({
+    prompt: `${director.idea.trim()}. ${beat}. ${template.name}, consistent subject, lighting and color palette.`,
+    duration: 4, camera: ['Crane up', 'Dolly in', 'Orbit', 'Zoom out'][i],
+    narration: scripts[director.template][i], music: `${score} · ${['intro', 'build', 'peak', 'fade'][i]}`,
+    transition: ['Cut', 'Match cut', 'Dissolve', 'Fade to black'][i],
+  }));
+}
+function renderDirector(body) {
+  function edit(obj, key, title, limit, rows = 1) {
+    const input = el('textarea');
+    input.rows = rows;
+    input.maxLength = limit;
+    input.value = obj[key];
+    input.oninput = () => { obj[key] = input.value; };
+    return field(title, input);
+  }
+  const setup = panel(`Storyboard · ${$('#topbar-project').textContent}`);
+  const type = select(TEMPLATES.map((t, i) => [i, t.name]), value => { director.template = Number(value); });
+  type.value = director.template;
+  const controls = el('div', 'row-controls');
+  const grid = el('div', 'director-grid');
+  const build = btn(director.scenes.length ? 'Rebuild storyboard' : 'Build storyboard', 'primary sm', () => {
+    if (!director.idea.trim()) return toast('Describe your idea first.', 'info');
+    if (director.scenes.length && !confirm('Replace the current storyboard and its edits?')) return;
+    buildStoryboard();
+    renderSection('director');
+  }, 'sparkle');
+  controls.append(field('Template', type), build);
+  setup.append(edit(director, 'idea', 'Your idea', 500, 3), controls);
+  body.append(setup, grid);
+  director.scenes.forEach((scene, i) => {
+    const card = panel(`Scene ${i + 1}`);
+    const row = el('div', 'row-controls');
+    for (const [key, id, label] of [['camera', 'dd-move', 'Camera'], ['duration', 'dd-dur', 'Duration']]) {
+      const values = $$(`#${id} .dd-item`).map(b => [b.dataset.val, b.dataset.val]);
+      const control = select(values, v => { scene[key] = key === 'duration' ? parseInt(v, 10) : v; });
+      control.value = key === 'duration' ? `${scene[key]}s` : scene[key];
+      row.append(field(label, control));
+    }
+    card.append(edit(scene, 'prompt', 'Scene prompt', 4000, 4), row,
+      edit(scene, 'narration', 'Narration', 500), edit(scene, 'music', 'Music', 500),
+      edit(scene, 'transition', 'Transition', 100),
+      btn('Send to studio', 'ghost sm', () => {
+        if (!scene.prompt.trim()) return toast('Enter a scene prompt.', 'info');
+        for (const [id, val] of [['dd-move', scene.camera], ['dd-dur', `${scene.duration}s`]]) {
+          const dd = $(`#${id}`);
+          selectItem(dd, $$('.dd-item', dd).find(b => b.dataset.val === val));
+        }
+        useAsPrompt(scene.prompt);
+      }, 'film'));
+    grid.append(card);
+  });
+}
 function renderFilm(body) {
   let pick = 0;
   const grid = el('div', 'card-grid');
@@ -1143,16 +1352,11 @@ function renderFilm(body) {
     const ol = el('ol', 'scene-list');
     t.scenes.forEach(s => ol.append(el('li', '', `${s} (4s)`)));
     detail.replaceChildren(el('h2', '', `${t.name} storyboard`), ol, btn('Create project from template', 'primary sm', () => {
-      $('#btn-add-project').click();
-      const li = $('.project.active', list);
-      let name = t.name, n = 2;
-      while (projectNames().includes(name)) name = `${t.name} ${n++}`;
-      li.dataset.name = name;
-      $('.project-name', li).textContent = name;
-      $('.project-meta', li).textContent = `${t.scenes.length} shots`;
-      $('#topbar-project').textContent = name;
-      untitled--;
-      go('studio');
+      if (!newProject(t.name)) return;
+      director.idea = t.name;
+      director.template = pick;
+      buildStoryboard();
+      go('director');
     }, 'plus'));
   };
   TEMPLATES.forEach((t, i) => {
@@ -1493,7 +1697,7 @@ async function generateVideo() {
     $('#gen-status').textContent = 'Chargement de la vidéo…';
     const video = await loadVideo(url, AbortSignal.any([signal, AbortSignal.timeout(45_000)]));
     signal.throwIfAborted();
-    appendClip(video);
+    appendClip(video, taskId);
     report(`Clip ajouté à Scene 1 · ${video.duration.toFixed(2)} s`, 'check');
   } catch (err) {
     if (!controller.signal.aborted) report(errorText(err));
@@ -1548,4 +1752,9 @@ setZoom(2);
 applyShot();
 renderTime();
 histBtns();
+$('.project.active', list).classList.remove('active');
+for (const meta of $$('.project-meta', list)) meta.textContent = `Sample · ${meta.textContent}`;
+projectRow('New draft', 'Draft').classList.add('active');
+$('#topbar-project').textContent = 'New draft';
+loadProjects();
 route();

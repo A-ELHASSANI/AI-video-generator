@@ -59,12 +59,70 @@
   </defs>
 </svg>
 
+<main id="page-home" hidden>
+  <header class="home-header">
+    <strong><span class="rail-logo"><svg class="ic"><use href="#i-play"/></svg></span>Vyra Studio</strong>
+    <button class="btn ghost" data-view="projects"><svg class="ic"><use href="#i-folder"/></svg>Projects</button>
+  </header>
+  <div class="home-hero">
+    <div class="home-copy">
+      <span class="home-label">AI VIDEO &nbsp; / &nbsp; SEEDANCE</span>
+      <h1 tabindex="-1">Your story,<br><em>in motion.</em></h1>
+      <p>Describe a scene or bring your own images. Turn them into video with Vyra Studio.</p>
+      <button class="btn primary" data-view="studio"><svg class="ic"><use href="#i-film"/></svg>Open video studio</button>
+      <button class="btn ghost" data-view="director"><svg class="ic"><use href="#i-sparkle"/></svg>AI Director</button>
+    </div>
+    <figure class="home-preview">
+      <div class="home-stage" aria-hidden="true">
+        <div class="home-shot">
+          <svg viewBox="0 0 600 400">
+            <defs>
+              <linearGradient id="night" x2="0" y2="1">
+                <stop stop-color="#081735"/><stop offset=".43" stop-color="#198685"/>
+                <stop offset=".72" stop-color="#d4ffc9"/><stop offset="1" stop-color="#368e92"/>
+              </linearGradient>
+              <radialGradient id="halo">
+                <stop stop-color="#ebffbb"/><stop offset="1" stop-color="#4dffad" stop-opacity="0"/>
+              </radialGradient>
+              <pattern id="stars" width="137" height="83" patternUnits="userSpaceOnUse">
+                <path stroke="#fff" stroke-linecap="round" stroke-width="2" d="M8 16h.1m84 18h.1m-52 29h.1"/>
+              </pattern>
+            </defs>
+            <path fill="url(#night)" d="M0 0H600V400H0Z"/>
+            <path fill="url(#stars)" opacity=".6" d="M0 0H600V180H0Z"/>
+            <circle cx="364" cy="168" r="190" fill="url(#halo)"/>
+            <circle cx="364" cy="168" r="76" fill="#faffdc"/>
+          </svg>
+          <svg viewBox="0 0 600 400">
+            <path fill="#338e86" d="M0 140L125 192 222 121 285 183 315 176 379 228 480 158 600 208V400H0Z"/>
+            <path fill="#b1edcb" d="M162 165L222 121 285 183 235 152 248 179 211 147Z"/>
+            <path fill="#145361" d="M0 86L96 158 139 167 248 243 348 273 442 239 489 198 600 125V400H0Z"/>
+            <path fill="#58bcb0" d="M0 285H600V400H0Z"/>
+            <path stroke="#e6ffbe" stroke-width="3" d="M319 291h87m-69 6h57m-90 8h75m-31 10h68m-102 11h84m-63 14h39"/>
+          </svg>
+          <svg viewBox="0 0 600 400" fill="#071c28">
+            <path id="fir" d="M90 111l-20 59 10-4-23 53 15-6-24 52h84l-24-52 15 6-23-53 10 4Z"/>
+            <use href="#fir" transform="translate(80 107) scale(.65)"/>
+            <use href="#fir" transform="translate(409 67) scale(.9)"/>
+            <use href="#fir" transform="translate(400 -37) scale(1.5)"/>
+            <path d="M0 202L182 275 293 298 108 314 285 362 465 332 402 312 600 268V400H0Z"/>
+          </svg>
+        </div>
+      </div>
+      <figcaption class="home-label">
+        <button id="home-motion" aria-label="Pause animation"><svg class="ic"><use href="#i-pause"/></svg></button>
+        Moonrise &nbsp; / &nbsp; 3D parallax
+      </figcaption>
+    </figure>
+  </div>
+</main>
 <div class="app" id="app">
 
   <!-- ===================== 1. RAIL (icônes) ===================== -->
   <nav class="rail" aria-label="Primary">
-    <a class="rail-logo" href="#" title="Vyra Studio"><svg class="ic"><use href="#i-play"/></svg></a>
+    <a class="rail-logo" href="#/home" title="Vyra Studio home" aria-label="Home"><svg class="ic"><use href="#i-play"/></svg></a>
     <button class="rail-btn" title="Projects" aria-label="Projects" data-view="projects"><svg class="ic"><use href="#i-home"/></svg></button>
+    <button class="rail-btn" title="AI Director" aria-label="AI Director" data-view="director"><svg class="ic"><use href="#i-sparkle"/></svg></button>
     <button class="rail-btn" title="Assets" aria-label="Assets" data-view="directory"><svg class="ic"><use href="#i-folder"/></svg></button>
     <button class="rail-btn" title="Search" aria-label="Search" data-view="search"><svg class="ic"><use href="#i-search"/></svg></button>
     <button class="rail-btn" title="Image" aria-label="Image" data-view="image"><svg class="ic"><use href="#i-image"/></svg></button>
@@ -100,8 +158,7 @@
       <li class="project" data-name="Ocean Slow-Mo"><span class="project-dot" style="--c:#7dd3fc"></span><span class="project-name">Ocean Slow-Mo</span><span class="project-meta">6 shots</span></li>
     </ul>
     <footer class="projects-foot">
-      <div class="storage-bar"><span style="width:64%"></span></div>
-      <p>6.4 / 10 GB used</p>
+      <p>Local storage · Save before closing</p>
     </footer>
   </aside>
 
@@ -127,7 +184,7 @@
         <input type="text" placeholder="Search assets, prompts…" id="topbar-search-input" autocomplete="off">
       </div>
       <div class="topbar-actions">
-        <button class="btn ghost sm">Contact Sales</button>
+        <button class="btn sm" id="save-project">Save project</button>
         <button class="btn primary sm" data-view="upgrade"><svg class="ic"><use href="#i-sparkle"/></svg>Upgrade</button>
         <div class="dd" data-dd id="dd-ws">
           <button class="dd-btn ws-btn"><span class="ws-avatar"><svg class="ic"><use href="#i-cube"/></svg></span><span class="dd-value">Acme Studio</span><svg class="ic chev"><use href="#i-chev"/></svg></button>
@@ -533,14 +590,7 @@
               </button>
               <span class="tl-time"><span id="tl-t-cur">00:0.0</span><span class="muted"> / </span><span id="tl-total" class="muted">00:4.0</span></span>
               <span class="spacer"></span>
-              <div class="dd right" data-dd id="dd-export">
-                <button class="dd-btn export-btn"><svg class="ic"><use href="#i-download"/></svg>Export</button>
-                <div class="dd-menu">
-                  <button class="dd-item" data-val="Export video · MP4">Export video · MP4</button>
-                  <button class="dd-item" data-val="Export frame · PNG">Export frame · PNG</button>
-                  <button class="dd-item" data-val="Export project · ZIP">Export project · ZIP</button>
-                </div>
-              </div>
+              <button class="dd-btn export-btn" id="export-video"><svg class="ic"><use href="#i-download"/></svg>Export MP4</button>
             </div>
 
             <div class="tl-main">
@@ -599,7 +649,7 @@
       <header class="page-head">
         <div>
           <h1 id="projects-title" tabindex="-1">Projects</h1>
-          <p>Open a project in the studio or start a new one.</p>
+          <p>Use Save project to keep your storyboard, video settings and generated clips on this computer. Reference images are temporary.</p>
         </div>
         <button class="btn primary sm" id="page-new-project"><svg class="ic"><use href="#i-plus"/></svg>New project</button>
       </header>

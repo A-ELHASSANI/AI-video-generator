@@ -3,9 +3,16 @@ const assert = require('node:assert/strict');
 const { once } = require('node:events');
 const sharp = require('sharp');
 const { createApp } = require('../server');
+const { randomUUID } = require('node:crypto');
+const fs = require('node:fs/promises');
+const path = require('node:path');
+const os = require('node:os');
+const run = require('node:util').promisify(require('node:child_process').execFile);
+const ffmpeg = require('@ffmpeg-installer/ffmpeg').path;
+const ffprobe = require('@ffprobe-installer/ffprobe').path;
 
-async function setup(t, client) {
-  const server = createApp(client).listen(0, '127.0.0.1');
+async function setup(t, client, root) {
+  const server = createApp(client, root).listen(0, '127.0.0.1');
   await once(server, 'listening');
   t.after(() => new Promise(resolve => server.close(resolve)));
   const api = (path, init) => fetch(`http://127.0.0.1:${server.address().port}${path}`, init);
@@ -17,6 +24,63 @@ async function setup(t, client) {
 }
 const start = 'https://files.example/start.png', end = 'https://files.example/end.jpg';
 const videoUrl = 'https://files.example/video.mp4';
+
+const json = (method, body) => ({ method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+async function testFolder(t) {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'vyra-test-'));
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  return root;
+}
+
+test('saved storyboard and generated media survive a restart without fal credentials', async t => {
+  const root = await testFolder(t);
+  const { api, submit, status } = await setup(t, { queue: {
+    submit: () => ({ request_id: 'task' }), status: () => ({ status: 'COMPLETED' }),
+    result: () => ({ data: { video: { url: videoUrl } } }),
+  } }, root);
+  const { taskId } = await (await submit({ prompt: 'sunrise' })).json();
+  await status(taskId);
+  const original = global.fetch;
+  t.mock.method(global, 'fetch', (url, init) => url === videoUrl ? new Response('media') : original(url, init));
+  const id = randomUUID();
+  const project = { name: 'Sunrise', clips: [taskId], params: { prompt: 'sunrise', duration: 8 },
+    director: { template: 0, idea: 'Morning', scenes: [{ prompt: 'sunrise', camera: 'Orbit', duration: 8,
+      music: 'piano', narration: 'Welcome', transition: 'Cut' }] } };
+  const route = `/api/projects/${id}`;
+  assert.equal((await api(route, json('PUT', project))).status, 200);
+  const reopened = await setup(t, null, root);
+  assert.equal((await (await reopened.api('/api/projects')).json())[0].count, 1);
+  assert.equal((await reopened.api(route, json('PUT', { ...project, clips: [videoUrl] }))).status, 400);
+  assert.equal((await reopened.api(route, json('PUT', { ...project, clips: [randomUUID()] }))).status, 404);
+  const saved = await (await reopened.api(route)).json();
+  assert.deepEqual(saved.director, project.director);
+  assert.equal(saved.params.duration, 8);
+  const clip = await reopened.api(`/api/clips/${taskId}`, { headers: { Range: 'bytes=0-2' } });
+  assert.equal(clip.status, 206);
+  assert.equal(await clip.text(), 'med');
+});
+
+test('MP4 export joins mixed sizes, keeps audio and fills silent segments', async t => {
+  const root = await testFolder(t);
+  const { api } = await setup(t, null, root);
+  const clips = [randomUUID(), randomUUID()];
+  await run(ffmpeg, ['-f', 'lavfi', '-i', 'color=red:s=160x90:d=1', '-f', 'lavfi', '-i', 'sine=duration=1',
+    path.join(root, clips[0] + '.mp4')]);
+  await run(ffmpeg, ['-f', 'lavfi', '-i', 'color=blue:s=90x160:d=1', path.join(root, clips[1] + '.mp4')]);
+  assert.equal((await api('/api/export', json('POST', { clips: [] }))).status, 400);
+  const response = await api('/api/export', json('POST', { clips }));
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get('content-type'), /video\/mp4/);
+  const file = path.join(root, 'out.mp4');
+  await fs.writeFile(file, Buffer.from(await response.arrayBuffer()));
+  const { stdout } = await run(ffprobe, ['-show_streams', '-of', 'json', file]);
+  const { streams } = JSON.parse(stdout);
+  assert.deepEqual(streams.map(s => s.codec_name), ['h264', 'aac']);
+  assert.ok(streams.every(s => Math.abs(s.duration - 2) < .1));
+  const { stdout: samples } = await run(ffmpeg, ['-i', file, '-ac', '1', '-ar', '8000', '-f', 's16le', '-'], { encoding: 'buffer' });
+  assert.ok(samples.subarray(1000, 14000).some(x => x !== 0));
+  assert.ok(samples.subarray(18000).every(x => x === 0));
+});
 
 test('routage des trois modes et suivi du bon modèle jusqu’au résultat', async t => {
   for (const [mode, frames, expected] of [

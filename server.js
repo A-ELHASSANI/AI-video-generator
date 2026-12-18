@@ -1,4 +1,9 @@
 const path = require('node:path');
+const os = require('node:os');
+const fs = require('node:fs/promises');
+const { createWriteStream } = require('node:fs');
+const { pipeline } = require('node:stream/promises');
+const { exportVideo } = require('./media');
 const { randomUUID } = require('node:crypto');
 const express = require('express');
 const multer = require('multer');
@@ -84,7 +89,30 @@ async function uploadFrame(client, file) {
   return url;
 }
 
-function createApp(client) {
+const uuid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/;
+function checkId(id) {
+  if (typeof id !== 'string' || !uuid.test(id)) throw new ApiProblem(400, 'Identifiant invalide.');
+}
+function projectData(body) {
+  const { name, params, director, clips } = body ?? {};
+  const text = (s, max) => typeof s === 'string' && s.length <= max;
+  const cameras = ['None', 'Zoom in', 'Zoom out', 'Pan left', 'Pan right', 'Dolly in', 'Orbit', 'Crane up'];
+  const durations = [4, 5, 8, 10, 12];
+  if (!text(name, 80) || !name.trim() || !text(params?.prompt, 4000) ||
+      !text(director?.idea, 500) || !Number.isInteger(director.template) || director.template < 0 || director.template > 3 ||
+      !Array.isArray(director.scenes) || director.scenes.length > 12 ||
+      !director.scenes.every(s => text(s?.prompt, 4000) && cameras.includes(s.camera) && text(s.narration, 500) &&
+        text(s.music, 500) && text(s.transition, 100) && durations.includes(s.duration)))
+    throw new ApiProblem(400, 'Projet ou storyboard invalide.');
+  const { prompt, duration = 4, aspectRatio = '16:9', resolution = '720p', genre = 'None', movement = 'None' } = params;
+  if (!durations.includes(duration) || !cameras.includes(movement) ||
+      !['16:9', '9:16', '1:1', '4:3', '21:9'].includes(aspectRatio) || !['720p', '1080p', '4K'].includes(resolution) ||
+      !['None', 'Cinematic', 'Sci-Fi', 'Noir', 'Documentary', 'Music video'].includes(genre))
+    throw new ApiProblem(400, 'Paramètres du projet invalides.');
+  return { name: name.trim(), params: { prompt, duration, aspectRatio, resolution, genre, movement }, director, clips };
+}
+
+function createApp(client, root = path.join(os.homedir(), '.vyra-studio')) {
   const app = express();
   const tasks = new Map();
   app.disable('x-powered-by');
@@ -93,6 +121,89 @@ function createApp(client) {
     const origin = req.get('origin');
     if (!['localhost', '127.0.0.1'].includes(req.hostname) || (origin && origin !== `${req.protocol}://${req.get('host')}`))
       throw new ApiProblem(403, 'Utilisez l’interface servie par le serveur local.');
+    next();
+  });
+  const clipPath = id => path.join(root, `${id}.mp4`);
+  const projectPath = id => path.join(root, `${id}.json`);
+  async function localClips(ids) {
+    if (!Array.isArray(ids) || ids.length > 50) throw new ApiProblem(400, '50 clips maximum par projet.');
+    ids.forEach(checkId);
+    for (const id of ids) {
+      const file = clipPath(id);
+      try { await fs.access(file); continue; }
+      catch (err) { if (err.code !== 'ENOENT') throw err; }
+      const url = tasks.get(id)?.result?.videoUrl;
+      if (!url) throw new ApiProblem(404, 'Clip manquant ou tâche expirée.');
+      const tmp = path.join(root, randomUUID() + '.part');
+      try {
+        const response = await fetch(url, { signal: AbortSignal.timeout(180000) });
+        if (!response.ok || !response.body) throw new ApiProblem(502, 'Téléchargement du clip impossible.');
+        await pipeline(response.body, createWriteStream(tmp));
+        await fs.rename(tmp, file);
+      } finally {
+        await fs.rm(tmp, { force: true });
+      }
+    }
+    return ids.map(clipPath);
+  }
+  const json = express.json({ limit: '512kb' });
+  app.use(['/api/projects', '/api/clips', '/api/export'], async (req, res, next) => {
+    await fs.mkdir(root, { recursive: true });
+    next();
+  });
+  app.get('/api/projects', async (req, res) => {
+    const projects = [];
+    for (const file of await fs.readdir(root)) {
+      if (!file.endsWith('.json') || !uuid.test(file.slice(0, -5))) continue;
+      const { id, name, clips, updated } = JSON.parse(await fs.readFile(path.join(root, file), 'utf8'));
+      projects.push({ id, name, count: clips.length, updated });
+    }
+    res.json(projects.sort((a, b) => b.updated - a.updated));
+  });
+  app.get('/api/projects/:id', async (req, res) => {
+    checkId(req.params.id);
+    res.json(JSON.parse(await fs.readFile(projectPath(req.params.id), 'utf8')));
+  });
+  app.put('/api/projects/:id', json, async (req, res) => {
+    const { id } = req.params;
+    checkId(id);
+    const project = projectData(req.body);
+    await localClips(project.clips);
+    const tmp = path.join(root, randomUUID() + '.part');
+    try {
+      await fs.writeFile(tmp, JSON.stringify({ ...project, id, updated: Date.now() }));
+      await fs.rename(tmp, projectPath(id));
+    } finally {
+      await fs.rm(tmp, { force: true });
+    }
+    res.json({ id });
+  });
+  app.get('/api/clips/:id', (req, res) => {
+    checkId(req.params.id);
+    res.sendFile(clipPath(req.params.id), { dotfiles: 'allow' });
+  });
+  app.post('/api/export', json, async (req, res) => {
+    const files = await localClips(req.body?.clips);
+    if (!files.length) throw new ApiProblem(400, 'Ajoutez un clip avant l’export.');
+    const output = path.join(root, `${randomUUID()}.export.mp4`);
+    try {
+      await exportVideo(files, output);
+      await new Promise((resolve, reject) => res.download(output, 'Vyra.mp4', { dotfiles: 'allow' },
+        err => err ? reject(err) : resolve()));
+    } catch (err) {
+      console.error('Export FFmpeg:', err.message);
+      throw new ApiProblem(500, 'Export MP4 impossible. Vérifiez les clips et l’espace disque.');
+    } finally {
+      await fs.rm(output, { force: true });
+    }
+  });
+  app.use(['/api/projects', '/api/clips', '/api/export'], (err, req, res, next) => {
+    if (err instanceof ApiProblem || err.type?.startsWith('entity.')) return next(err);
+    if (err.code === 'ENOENT') return next(new ApiProblem(404, 'Projet ou clip introuvable.'));
+    console.error('Stockage local:', err.message);
+    next(new ApiProblem(500, 'Impossible de lire ou enregistrer le projet et ses clips.'));
+  });
+  app.use(['/api/upload-frame', '/api/generate-video'], (req, res, next) => {
     if (!client) throw new ApiProblem(503, 'Clé fal.ai manquante. Configurez FAL_KEY dans le .env du serveur, puis redémarrez-le.');
     next();
   });
